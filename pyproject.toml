@@ -1,0 +1,26 @@
+[project]
+name = "research-agent"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "24f2007652", email = "24f2007652@ds.study.iitm.ac.in" }
+]
+requires-python = ">=3.11"
+dependencies = [
+    "colorama>=0.4.6",
+    "langchain>=1.5.2",
+    "langchain-community>=0.4.2",
+    "langchain-openai>=1.8.7",
+    "langchain-tavily>=0.2.18",
+    "langgraph>=1.2.25",
+    "langgraph-cli[inmem]>=0.4.45",
+    "python-dotenv>=1.2.4",
+]
+
+[project.scripts]
+research-agent = "research_agent:main"
+
+[build-system]
+requires = ["uv_build>=0.12.23,<0.13.0"]
+build-backend = "uv_build"
