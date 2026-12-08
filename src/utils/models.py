@@ -5,4 +5,4 @@ load_dotenv()
 
 llm = ChatOpenAI(
     model="gpt-6-luna",
-    temperature=0) #temperature=0 for deterministic output (scientific reasoning)
+    temperature=1) #temperature=1 default of gpt luna 6 
