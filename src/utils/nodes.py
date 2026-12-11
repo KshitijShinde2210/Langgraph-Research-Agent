@@ -1,11 +1,13 @@
 from dotenv import load_dotenv
-from .states import GenerateAnalystState
+from .states import GenerateAnalystState, InterviewState
 from .models import llm
-from .objects import Analyst, Perspective
-from .prompts import analyst_instructions
+from .objects import Analyst, Perspective, SearchQuery
+from .prompts import analyst_instructions, question_instruction, search_instructions, answer_instructions
 from langchain.messages import SystemMessage, HumanMessage
 from langgraph.types import interrupt
+from langchain_tavily import TavilySearch
 
+load_dotenv()
 #nodes
 
 #create_analyst
@@ -60,3 +62,106 @@ def human_feedback(state : GenerateAnalystState):
         return {'human_analyst_feedback': feedback}
     
     return {'human_analyst_feedback': None}
+
+#generate question
+def generate_question(state: InterviewState):
+    '''node to generate questions'''
+    
+    analyst = state['analyst']
+    
+    
+    #converting dic to list 
+    if isinstance(analyst, dict):
+        analyst = Analyst.model_validate(analyst)
+    
+    messages = state['messages']
+    
+    
+    
+    
+    #generate question - questions that analyst will ask industry expert.
+    system_message = question_instruction.format(goals =analyst.persona)
+    
+    question = llm.invoke([SystemMessage(content=system_message)]+messages)
+    
+    return {"messages" : [question]}
+
+#searching web for researching on topic ( returns serach_query)
+def search_web(state: InterviewState):
+    ''' Retrive docs from the web'''
+    
+    #Search query
+    strcutured_llm = llm.with_structured_output(SearchQuery)
+    
+    tavily_search = TavilySearch(max_results=3)
+    search_query = strcutured_llm.invoke([SystemMessage(content = search_instructions)]+ state['messages'])
+    
+    
+    #search internet using query
+    data = tavily_search.invoke({"query" : search_query.search_query})
+
+    
+    search_docs =  data.get("results", data)
+    
+    formatted_search_docs = "\n\n---\n\n".join(
+        [
+            f'<Document href="{doc["url"]}"/>\n{doc["content"]}\n</Document>'
+            for doc in search_docs
+        ]
+    )  
+    
+    
+    return {'context' : [formatted_search_docs]}
+
+
+def search_web2(state: InterviewState):
+    ''' Retrive docs from the web'''
+    
+    #Search query
+    strcutured_llm = llm.with_structured_output(SearchQuery)
+    
+    tavily_search = TavilySearch(max_results=3)
+    search_query = strcutured_llm.invoke([SystemMessage(content = search_instructions)]+ state['messages'])
+    
+    
+    #search internet using query
+    data = tavily_search.invoke({"query" : search_query.search_query})
+
+    
+    search_docs =  data.get("results", data)
+    
+    formatted_search_docs = "\n\n---\n\n".join(
+        [
+            f'<Document href="{doc["url"]}"/>\n{doc["content"]}\n</Document>'
+            for doc in search_docs
+        ]
+    )  
+    
+    
+    return {'context' : [formatted_search_docs]}
+
+
+def generate_answer(state : InterviewState):
+    ''' Note to answers a question'''
+    
+    #get state
+    analyst = state["analyst"]
+    messages = state["messages"]
+    context = state['context']
+    
+    #converting dic to list 
+    if isinstance(analyst, dict):
+        analyst = Analyst.model_validate(analyst)
+        
+        
+    #answer questions
+    system_message = answer_instructions.format(goals=analyst.persona, context=context)
+    
+    answer = llm.invoke([SystemMessage(content=system_message)]+messages)
+            
+    # Name the message as coming from the expert
+    answer.name = "expert"
+    
+    # Append it to state
+    return {"messages": [answer]}
+
